@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "WorkProfile": {
+      "title": "WorkProfile",
+      "description": "Algerian employee work schedule and salary configuration for a Google-authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google profile or custom entry."
+        },
+        "email": {
+          "type": "string",
+          "description": "User Google email address."
+        },
+        "jobTitle": {
+          "type": "string",
+          "description": "Role or workplace title."
+        },
+        "payMode": {
+          "type": "string",
+          "enum": ["MONTHLY", "DAILY", "HOURLY"],
+          "description": "Salary calculation basis."
+        },
+        "baseSalaryDzd": {
+          "type": "number",
+          "description": "Base amount in Algerian Dinars (DZD) per month, day, or hour depending on payMode."
+        },
+        "standardDailyHours": {
+          "type": "number",
+          "description": "Expected regular hours per workday."
+        },
+        "standardWorkDaysPerMonth": {
+          "type": "integer",
+          "description": "Expected workdays in a standard month (e.g. 22 or 26)."
+        },
+        "weekendDays": {
+          "type": "string",
+          "description": "Comma-separated ISO day-of-week numbers for rest days (e.g. '5,6' for Friday & Saturday)."
+        },
+        "overtimeMultiplier": {
+          "type": "number",
+          "description": "Multiplier applied to hourly rate for overtime hours (e.g. 1.5)."
+        },
+        "applyCnas": {
+          "type": "boolean",
+          "description": "Whether to deduct 9% CNAS employee social security contribution."
+        },
+        "applyIrg": {
+          "type": "boolean",
+          "description": "Whether to apply simplified Algerian IRG income tax estimation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "jobTitle",
+        "payMode",
+        "baseSalaryDzd",
+        "standardDailyHours",
+        "standardWorkDaysPerMonth",
+        "weekendDays",
+        "overtimeMultiplier",
+        "applyCnas",
+        "applyIrg",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkDayEntry": {
+      "title": "WorkDayEntry",
+      "description": "Daily work attendance, shift times, regular hours, and overtime hours for a specific calendar date.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Year-month key in YYYY-MM format."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "ISO date key in YYYY-MM-DD format matching document ID."
+        },
+        "dayOfMonth": {
+          "type": "integer",
+          "description": "Day number from 1 to 31."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WORKED", "OVERTIME", "ABSENT", "LEAVE", "HOLIDAY"],
+          "description": "Attendance status for the day."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Shift start time HH:mm."
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Shift end time HH:mm."
+        },
+        "regularHours": {
+          "type": "number",
+          "description": "Regular hours worked."
+        },
+        "overtimeHours": {
+          "type": "number",
+          "description": "Extra overtime hours worked."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note for the shift."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "monthKey",
+        "dateKey",
+        "dayOfMonth",
+        "status",
+        "startTime",
+        "endTime",
+        "regularHours",
+        "overtimeHours",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PayrollAdjustment": {
+      "title": "PayrollAdjustment",
+      "description": "Monthly bonus, salary advance, or deduction in Algerian Dinars (DZD).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Year-month key in YYYY-MM format."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short label for the bonus, advance, or deduction."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["BONUS", "ADVANCE", "DEDUCTION"],
+          "description": "Adjustment category."
+        },
+        "amountDzd": {
+          "type": "number",
+          "description": "Positive amount in DZD."
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "ISO date key in YYYY-MM-DD format."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional explanation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "monthKey",
+        "title",
+        "category",
+        "amountDzd",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WorkProfile" },
+      "description": "User's private Algerian work schedule and salary profile."
+    },
+    "/users/{userId}/work_days/{dayId}": {
+      "schema": { "$ref": "#/entities/WorkDayEntry" },
+      "description": "User's logged work days and hours keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/payroll_adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/PayrollAdjustment" },
+      "description": "User's monthly bonuses, salary advances, and deductions."
+    }
+  }
+}

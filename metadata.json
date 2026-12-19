@@ -1,0 +1,6 @@
+{
+  "name": "SIRAJ DZ",
+  "description": "تطبيق احترافي وبسيط للعمال في الجزائر لتسجيل أيام العمل وحساب الأجور اليومية والشهرية بالدينار الجزائري (DZD) دون إنترنت",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
