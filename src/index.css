@@ -1,0 +1,172 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "CairoLocal";
+  src: url("/fonts/cairo.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "TajawalLocal";
+  src: url("/fonts/tajawal.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --font-display: "Cairo", "CairoLocal", system-ui, sans-serif;
+  --font-body: "Tajawal", "TajawalLocal", system-ui, sans-serif;
+
+  /* Light theme — exact SIRAJ DZ palette from Color.kt / Theme.kt */
+  --color-primary: #0b6c49;
+  --color-primary-dark: #074d34;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #d5f2e4;
+  --color-on-primary-container: #032116;
+
+  --color-secondary: #c88a2e;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fdf0d5;
+  --color-on-secondary-container: #3e2603;
+
+  --color-tertiary: #1d5e6f;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #d2ecf3;
+  --color-on-tertiary-container: #062129;
+
+  --color-background: #f6f8f4;
+  --color-surface: #ffffff;
+  --color-surface-variant: #eaf0e8;
+  --color-on-surface: #161d19;
+  --color-on-surface-muted: #56635b;
+  --color-outline: #d2dbd4;
+
+  --color-status-worked: #138a58;
+  --color-status-absent: #c93b3b;
+  --color-error: #c93b3b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #6dd8ac;
+    --color-primary-dark: #0a4d35;
+    --color-on-primary: #04261a;
+    --color-primary-container: #0a4d35;
+    --color-on-primary-container: #d5f2e4;
+
+    --color-secondary: #e8b563;
+    --color-on-secondary: #2d1c02;
+    --color-secondary-container: #4f3409;
+    --color-on-secondary-container: #fdf0d5;
+
+    --color-tertiary: #7bc8db;
+    --color-on-tertiary: #04222b;
+    --color-tertiary-container: #0e3843;
+    --color-on-tertiary-container: #d2ecf3;
+
+    --color-background: #0e1512;
+    --color-surface: #151f1a;
+    --color-surface-variant: #212e27;
+    --color-on-surface: #e8efea;
+    --color-on-surface-muted: #a7b5ac;
+    --color-outline: #34433b;
+
+    --color-status-worked: #138a58;
+    --color-status-absent: #e55353;
+    --color-error: #ff7b7b;
+  }
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-surface);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-gradient {
+  background: linear-gradient(135deg, #0b6c49 0%, #074d34 100%);
+}
+
+.pb-safe {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+@keyframes sheet-slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-slide-up 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-fade-in {
+  animation: fade-in 160ms ease-out;
+}
+
+.animate-toast-in {
+  animation: toast-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in,
+  .animate-toast-in {
+    animation: none;
+  }
+}

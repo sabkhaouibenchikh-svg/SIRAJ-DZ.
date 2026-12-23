@@ -1,23 +1,14 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global safety net: deny everything by default
+    // Phase 4 Rule 1: Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
+    // ─── Primitive Helpers ───────────────────────────────────────────────
 
     function incoming() {
       return request.resource.data;
@@ -27,189 +18,233 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isValidWorkProfile(data) {
-      return data.userId is string &&
-             data.userId == request.auth.uid &&
-             data.userId.size() <= 128 &&
-             data.displayName is string &&
-             data.displayName.size() <= 100 &&
-             data.email is string &&
-             data.email.size() <= 150 &&
-             data.jobTitle is string &&
-             data.jobTitle.size() <= 100 &&
-             data.payMode in ['MONTHLY', 'DAILY', 'HOURLY'] &&
-             data.baseSalaryDzd is number &&
-             data.baseSalaryDzd >= 0 &&
-             data.baseSalaryDzd <= 10000000 &&
-             data.standardDailyHours is number &&
-             data.standardDailyHours >= 1 &&
-             data.standardDailyHours <= 24 &&
-             data.standardWorkDaysPerMonth is int &&
-             data.standardWorkDaysPerMonth >= 1 &&
-             data.standardWorkDaysPerMonth <= 31 &&
-             data.weekendDays is string &&
-             data.weekendDays.size() <= 20 &&
-             data.overtimeMultiplier is number &&
-             data.overtimeMultiplier >= 1 &&
-             data.overtimeMultiplier <= 5 &&
-             data.applyCnas is bool &&
-             data.applyIrg is bool &&
-             data.createdAt is timestamp &&
-             data.createdAt <= request.time &&
-             data.updatedAt is timestamp &&
-             data.updatedAt <= request.time;
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    function isValidWorkDayEntry(data) {
-      return data.userId is string &&
-             data.userId == request.auth.uid &&
-             data.userId.size() <= 128 &&
-             data.monthKey is string &&
-             data.monthKey.size() == 7 &&
-             data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
-             data.dateKey is string &&
-             data.dateKey.size() == 10 &&
-             data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
-             data.dayOfMonth is int &&
-             data.dayOfMonth >= 1 &&
-             data.dayOfMonth <= 31 &&
-             data.status in ['WORKED', 'OVERTIME', 'ABSENT', 'LEAVE', 'HOLIDAY'] &&
-             data.startTime is string &&
-             data.startTime.size() <= 10 &&
-             data.endTime is string &&
-             data.endTime.size() <= 10 &&
-             data.regularHours is number &&
-             data.regularHours >= 0 &&
-             data.regularHours <= 24 &&
-             data.overtimeHours is number &&
-             data.overtimeHours >= 0 &&
-             data.overtimeHours <= 24 &&
-             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
-             data.createdAt is timestamp &&
-             data.createdAt <= request.time &&
-             data.updatedAt is timestamp &&
-             data.updatedAt <= request.time;
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isValidPayrollAdjustment(data) {
-      return data.userId is string &&
-             data.userId == request.auth.uid &&
-             data.userId.size() <= 128 &&
-             data.monthKey is string &&
-             data.monthKey.size() == 7 &&
-             data.monthKey.matches('^[0-9]{4}-[0-9]{2}$') &&
-             data.title is string &&
-             data.title.size() >= 1 &&
-             data.title.size() <= 80 &&
-             data.category in ['BONUS', 'ADVANCE', 'DEDUCTION'] &&
-             data.amountDzd is number &&
-             data.amountDzd > 0 &&
-             data.amountDzd <= 10000000 &&
-             data.dateKey is string &&
-             data.dateKey.size() == 10 &&
-             data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
-             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
-             data.createdAt is timestamp &&
-             data.createdAt <= request.time &&
-             data.updatedAt is timestamp &&
-             data.updatedAt <= request.time;
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
+
+    function isValidMonthKey(key) {
+      return key is string && key.size() == 7 && key.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // ─── Entity Validation Blueprints ────────────────────────────────────
+
+    function isValidMonthRecord(data, userId, monthKey) {
+      return data.keys().hasAll([
+        'ownerId',
+        'monthKey',
+        'year',
+        'monthZeroBased',
+        'dailyWageDzd',
+        'createdAtMillis',
+        'updatedAtMillis',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'monthKey',
+        'year',
+        'monthZeroBased',
+        'dailyWageDzd',
+        'createdAtMillis',
+        'updatedAtMillis',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && isValidMonthKey(data.monthKey)
+      && data.monthKey == monthKey
+      && data.year is int
+      && data.year >= 2000 && data.year <= 2100
+      && data.monthZeroBased is int
+      && data.monthZeroBased >= 0 && data.monthZeroBased <= 11
+      && data.monthKey == (string(data.year) + '-' + (data.monthZeroBased < 9 ? '0' : '') + string(data.monthZeroBased + 1))
+      && data.dailyWageDzd is int
+      && data.dailyWageDzd >= 0 && data.dailyWageDzd <= 1000000
+      && data.createdAtMillis is int
+      && data.createdAtMillis >= 0
+      && data.updatedAtMillis is int
+      && data.updatedAtMillis >= 0
+      && data.updatedAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidWorkDayRecord(data, userId, dateKey) {
+      return data.keys().hasAll([
+        'ownerId',
+        'dateKey',
+        'monthKey',
+        'dayOfMonth',
+        'status',
+        'recordedAtMillis',
+        'note',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'dateKey',
+        'monthKey',
+        'dayOfMonth',
+        'status',
+        'recordedAtMillis',
+        'note',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && isValidDateKey(data.dateKey)
+      && data.dateKey == dateKey
+      && isValidMonthKey(data.monthKey)
+      && data.dayOfMonth is int
+      && data.dayOfMonth >= 1 && data.dayOfMonth <= 31
+      && data.dateKey == (data.monthKey + '-' + (data.dayOfMonth < 10 ? '0' : '') + string(data.dayOfMonth))
+      && data.status is string
+      && (data.status == 'WORKED' || data.status == 'OFF')
+      && data.recordedAtMillis is int
+      && data.recordedAtMillis >= 0
+      && data.note is string
+      && data.note.size() <= 200
+      && data.updatedAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'languageCode',
+        'lastDailyWageDzd',
+        'lastBackupAtMillis',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'languageCode',
+        'lastDailyWageDzd',
+        'lastBackupAtMillis',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.ownerId == request.auth.uid
+      && data.languageCode is string
+      && (data.languageCode == 'ar' || data.languageCode == 'en')
+      && data.lastDailyWageDzd is int
+      && data.lastDailyWageDzd >= 0 && data.lastDailyWageDzd <= 1000000
+      && data.lastBackupAtMillis is int
+      && data.lastBackupAtMillis >= 0
+      && data.updatedAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    // ─── Collection Rules ────────────────────────────────────────────────
 
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow list: if false;
+      // No root user document reads/writes needed; subcollections hold non-PII app records.
+      allow read, write: if false;
 
-      allow create: if isOwner(userId) &&
-                       isValidId(userId) &&
-                       incoming().keys().hasAll([
-                         'userId', 'displayName', 'email', 'jobTitle', 'payMode',
-                         'baseSalaryDzd', 'standardDailyHours', 'standardWorkDaysPerMonth',
-                         'weekendDays', 'overtimeMultiplier', 'applyCnas', 'applyIrg',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       incoming().keys().hasOnly([
-                         'userId', 'displayName', 'email', 'jobTitle', 'payMode',
-                         'baseSalaryDzd', 'standardDailyHours', 'standardWorkDaysPerMonth',
-                         'weekendDays', 'overtimeMultiplier', 'applyCnas', 'applyIrg',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       isValidWorkProfile(incoming());
+      // Months collection
+      match /months/{monthKey} {
+        allow get: if isOwner(userId) && isValidMonthKey(monthKey);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
 
-      allow update: if isOwner(userId) &&
-                       isValidId(userId) &&
-                       isValidWorkProfile(incoming()) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'displayName', 'email', 'jobTitle', 'payMode',
-                         'baseSalaryDzd', 'standardDailyHours', 'standardWorkDaysPerMonth',
-                         'weekendDays', 'overtimeMultiplier', 'applyCnas', 'applyIrg',
-                         'updatedAt'
-                       ]);
+        allow create: if isVerifiedOwner(userId)
+          && isValidMonthKey(monthKey)
+          && isValidMonthRecord(incoming(), userId, monthKey);
 
-      allow delete: if isOwner(userId) && isValidId(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidMonthKey(monthKey)
+          && isValidMonthRecord(incoming(), userId, monthKey)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().monthKey == existing().monthKey
+          && incoming().year == existing().year
+          && incoming().monthZeroBased == existing().monthZeroBased
+          && incoming().createdAtMillis == existing().createdAtMillis
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['dailyWageDzd', 'updatedAtMillis', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['updatedAtMillis', 'updatedAt'])
+          );
 
-      match /work_days/{dayId} {
-        allow get: if isOwner(userId) && isValidId(dayId);
-        allow list: if isOwner(userId);
-
-        allow create: if isOwner(userId) &&
-                         isValidId(dayId) &&
-                         incoming().keys().hasAll([
-                           'userId', 'monthKey', 'dateKey', 'dayOfMonth', 'status',
-                           'startTime', 'endTime', 'regularHours', 'overtimeHours',
-                           'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'monthKey', 'dateKey', 'dayOfMonth', 'status',
-                           'startTime', 'endTime', 'regularHours', 'overtimeHours',
-                           'note', 'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidWorkDayEntry(incoming());
-
-        allow update: if isOwner(userId) &&
-                         isValidId(dayId) &&
-                         isValidWorkDayEntry(incoming()) &&
-                         incoming().userId == existing().userId &&
-                         incoming().dateKey == existing().dateKey &&
-                         incoming().monthKey == existing().monthKey &&
-                         incoming().dayOfMonth == existing().dayOfMonth &&
-                         incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly([
-                           'status', 'startTime', 'endTime', 'regularHours',
-                           'overtimeHours', 'note', 'updatedAt'
-                         ]);
-
-        allow delete: if isOwner(userId) && isValidId(dayId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidMonthKey(monthKey)
+          && existing().ownerId == request.auth.uid;
       }
 
-      match /payroll_adjustments/{adjustmentId} {
-        allow get: if isOwner(userId) && isValidId(adjustmentId);
-        allow list: if isOwner(userId);
+      // WorkDays collection (Master Gate checks parent month exists after write)
+      match /workDays/{dateKey} {
+        allow get: if isOwner(userId) && isValidDateKey(dateKey);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
 
-        allow create: if isOwner(userId) &&
-                         isValidId(adjustmentId) &&
-                         incoming().keys().hasAll([
-                           'userId', 'monthKey', 'title', 'category', 'amountDzd',
-                           'dateKey', 'createdAt', 'updatedAt'
-                         ]) &&
-                         incoming().keys().hasOnly([
-                           'userId', 'monthKey', 'title', 'category', 'amountDzd',
-                           'dateKey', 'note', 'createdAt', 'updatedAt'
-                         ]) &&
-                         isValidPayrollAdjustment(incoming());
+        allow create: if isVerifiedOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidWorkDayRecord(incoming(), userId, dateKey)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/months/$(incoming().monthKey));
 
-        allow update: if isOwner(userId) &&
-                         isValidId(adjustmentId) &&
-                         isValidPayrollAdjustment(incoming()) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly([
-                           'monthKey', 'title', 'category', 'amountDzd',
-                           'dateKey', 'note', 'updatedAt'
-                         ]);
+        allow update: if isVerifiedOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidWorkDayRecord(incoming(), userId, dateKey)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().monthKey == existing().monthKey
+          && incoming().dayOfMonth == existing().dayOfMonth
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'recordedAtMillis', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'recordedAtMillis', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['note', 'recordedAtMillis', 'updatedAt'])
+          )
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/months/$(incoming().monthKey));
 
-        allow delete: if isOwner(userId) && isValidId(adjustmentId);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidDateKey(dateKey)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // User preferences (non-PII)
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && settingId == 'preferences';
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && settingId == 'preferences'
+          && isValidUserSettings(incoming(), userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && settingId == 'preferences'
+          && isValidUserSettings(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['languageCode', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['lastDailyWageDzd', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['lastBackupAtMillis', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['languageCode', 'lastDailyWageDzd', 'lastBackupAtMillis', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && settingId == 'preferences'
+          && existing().ownerId == request.auth.uid;
       }
     }
   }
